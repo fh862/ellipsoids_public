@@ -13,6 +13,9 @@ solvers take a batch of pairs and differ in the optimizer:
     shoot_geodesics_lm  : Levenberg-Marquardt (gradient-based) with restarts;
                           returns the shortest converged v0 per pair.
 
+It also measures paths that are not geodesics (`nongeodesic_length`), which
+have no closed-form length.
+
 Every function takes the inverse metric g_inv(x) -> (d, d), i.e. the Wishart
 covariance Sigma(x), the same convention as `euclidization.geodesics`. For a
 fitted Wishart model:
@@ -39,11 +42,19 @@ def shoot_geodesics_cma(
     x1, using CMA-ES (derivative-free shooting; see `shoot_geodesics_lm` for
     the gradient-based version).
 
-    Each candidate v0 is shot with `euclid_geodesics.exp_map` and scored by
-    the Euclidean distance from its end point to x1. A pair stops after
-    `num_generations` or once its best score is below `tolerance`. All pairs
-    run in one vmapped `jax.lax.while_loop`; finished pairs are frozen, so
-    each result is independent of the batch. For one pair, pass x0[None], etc.
+    Each generation draws `popsize` candidate v0s from a Gaussian
+    N(m, sigma^2 C), starting at m = v0_init (x1 - x0 by default), C = I and
+    sigma = 1 (the evosax default). Each candidate is shot with
+    `euclid_geodesics.exp_map` (`n_steps` fixed steps over t in [0, 1]) and
+    scored by the Euclidean distance from its end point to x1. CMA-ES ranks
+    the candidates and updates the mean (a weighted average of the best
+    half), the covariance (toward good directions and away from bad ones)
+    and the step size sigma. A pair stops once its best error is below
+    `tolerance` or after `num_generations` generations.
+
+    All pairs run in one vmapped `jax.lax.while_loop`; finished pairs are
+    frozen, so each result is independent of the batch. For one pair, pass
+    x0[None], etc.
 
     The score ignores length: if several geodesics join x0 and x1, the search
     returns whichever it finds, not necessarily the shortest. The default
@@ -129,7 +140,7 @@ def shoot_geodesics_cma(
 
 
 #%% 2. Shooting method with Levenberg-Marquardt (gradient-based)
-def shoot_geodesics_lm(g_inv, x0s, x1s, keys, *, num_restarts=10, tol=1e-3,
+def shoot_geodesics_lm(g_inv, x0s, x1s, keys, *, num_restarts=5, tol=1e-3,
                        init_noise=0.5, n_steps=512):
     """
     For each pair, find the initial velocity v0 whose geodesic from x0 ends at
@@ -206,3 +217,38 @@ def shoot_geodesics_lm(g_inv, x0s, x1s, keys, *, num_restarts=10, tol=1e-3,
         failed = jnp.flatnonzero(~converged).tolist()
         raise RuntimeError(f"Shooting method did not converge for pairs {failed}.")
     return best_v0s
+
+
+#%% 3. Length of a path that is not a geodesic
+def nongeodesic_length(g_inv, path):
+    """
+    Riemannian length of a sampled path that is not a geodesic, e.g. a
+    straight line or a spline.
+
+    Sums sqrt(dx^T g_inv(x)^{-1} dx) over consecutive samples, with x the
+    midpoint of each step dx. Only the samples matter, not their timing. For
+    a geodesic, use the closed form `euclid_geodesics.geodesic_length`
+    instead.
+
+    Parameters
+    ----------
+    g_inv : Function R^d -> R^(d,d) returning the inverse metric g^{ij}(x),
+        i.e. the covariance Sigma(x).
+    path : array, shape (T, d)
+        Samples along the path, from start to end.
+
+    Returns
+    -------
+    length : scalar
+        Total length of the path.
+    cumulative : array, shape (T,)
+        Length from path[0] to each sample; starts at 0 and ends at `length`.
+
+    """
+    dxs = jnp.diff(path, axis=0)
+    midpoints = 0.5 * (path[1:] + path[:-1])
+    step_lengths = jax.vmap(
+        lambda x, dx: jnp.sqrt(dx @ jnp.linalg.solve(g_inv(x), dx)))(midpoints, dxs)
+    # Prepend 0 so that cumulative[k] is the length up to path[k].
+    cumulative = jnp.concatenate([jnp.zeros(1, step_lengths.dtype), jnp.cumsum(step_lengths)])
+    return cumulative[-1], cumulative

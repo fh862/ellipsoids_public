@@ -52,7 +52,7 @@ base_dir = get_path("dropbox_root_mac_elps")
 # -----------------------------------------------------------
 # 1. Settings
 # -----------------------------------------------------------
-rnd_seed = 1             # RNG seed for reproducible NumPy-side randomness
+rnd_seed = 2             # RNG seed for reproducible NumPy-side randomness
 num_grid_pts = None        # references: None = Sobol-sampled; an integer = fixed grid with that many points per dimension
 fixed_ref = num_grid_pts is not None
 nSims = 21892              # total number of simulated trials;
@@ -84,8 +84,9 @@ if not flag_sim_resp and nSims % nSessions != 0:
     )
 
 # Select a pre-fit WPPM/Wishart model file:
-#   - 2D isoluminant-plane fit (4D experiment): 'Fitted_ColorDiscrimination_4dExpt_Isoluminant plane_sub1_decayRate0.4_varScaler0.0003_nBasisDeg5.pkl'
-#   - 3D RGB-cube fit (6D experiment):          'Fitted_ColorDiscrimination_6dExpt_RGBcube_sub1_decayRate0.4_nBasisDeg5.pkl'
+#   - 3D RGB-cube fit (6D experiment):          
+    #'Fitted_ColorDiscrimination_6dExpt_RGBcube_sub1_decayRate0.4_nBasisDeg5.pkl' (from pilot expt)
+    #'Fitted_SimTrialData_nonadaptive_6DExpt_CIE2000_dE1.68_beta1.505_sobol_60000total_jitter0.3_seed0_ref0.1_0.1_0.1to0.9_0.9_0.9_decayRate0.4_nBasisDeg5.pkl'
 file_dir, file_name = select_file_and_get_path()
 subN = extract_sub_number(file_name)
 gt_file_path = os.path.join(file_dir, file_name)

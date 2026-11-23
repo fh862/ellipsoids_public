@@ -27,7 +27,7 @@ Notes on implementation:
   for typical use cases.
 
 See also:
-- eval_NBS_org_btst.py (legacy filename; set its ``metric`` variable to match
+- eval_btst_vs_org_metric.py (set its ``metric`` variable to match
   ``btst_ranking_metric`` before plotting a 95% bootstrap CI)
 - visualize_bootstrap_CI_atMOCS.py
 
@@ -295,7 +295,7 @@ if not flag_load_other_subjects:
             raise KeyError(
                 f'{ranking_key!r} is missing from {full_path_others[r]!r}. '
                 f'Set metric = "{btst_ranking_metric.upper()}" in '
-                "eval_NBS_org_btst.py and run it for these bootstrap files "
+                "eval_btst_vs_org_metric.py and run it for these bootstrap files "
                 "first."
             )
         metric_sum[r] = np.sum(vars_dict_others[ranking_key])

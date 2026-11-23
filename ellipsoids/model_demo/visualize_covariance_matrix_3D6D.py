@@ -228,7 +228,7 @@ pltSettings_html = replace(pltSettings_html,
                            font_size=15,
                            ell_scaler = 3, #enlarge it by a scaler of 3 for better visibility
                            flag_no_cube_wall_background=False, 
-                           flag_rgb_axis_display=True,
+                           flag_rescale_axes_label=True,
                            ticks=np.linspace(-1, 1, 5),
                            ) 
 

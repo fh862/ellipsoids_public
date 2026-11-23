@@ -6,15 +6,9 @@ Created on Tue Mar 24 11:06:14 2026
 @author: fangfang
 
 Evaluate the agreement between an original-data Wishart fit and its bootstrap
-fits on a common fine prediction grid.
-
-Legacy filename
----------------
-This script was originally written only for normalized Bures similarity (NBS),
-which is why its filename remains ``eval_NBS_org_btst.py``. The legacy name is
-retained for legacy use only, so existing workflows and references do not
-break, but the script now supports both NBS and the affine-invariant Riemannian
-metric (AIRM). Set ``metric`` below to select which quantity is computed.
+fits on a common fine prediction grid. Set ``metric`` below to choose between
+normalized Bures similarity (NBS) and the affine-invariant Riemannian metric
+(AIRM). Formerly named ``eval_NBS_org_btst.py``, from when it computed NBS only.
 
 Supported metrics
 -----------------
@@ -248,6 +242,8 @@ output_npz_path = os.path.join(
     'output_data_no_classobjects',
     f"{metric}_all_bootstraps_sub{subN}.npz",
 )
+# The folder exists for participants but not, e.g., for simulated observers
+os.makedirs(os.path.dirname(output_npz_path), exist_ok=True)
 np.savez(output_npz_path, grid_fine=np.asarray(grid_fine),
          **{metric_key: metric_fine_grid_all})
 print(f"Saved {metric} bootstrap values: {output_npz_path}")

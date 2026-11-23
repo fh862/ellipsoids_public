@@ -97,12 +97,13 @@ base_dir = get_path("dropbox_root_mac")
 #'ELPS_analysis/Simulation_DataFiles/MOCS/gt_CIE'
 #'Fitted_weibull_psychometric_func_Isoluminant plane_240totalTrials_25refs_MOCS_subCIE1994.pkl'
 
-subN = 2
+subN = 1
 decay_rate = 0.4
 # choose one dataset
 #dcfg = DatasetConfig_4D_MOCS.human_isoluminant(base_dir, subN, decay_rate = decay_rate)
 #dcfg = DatasetConfig_4D_MOCS.simulated_isoluminant(base_dir)
-dcfg = DatasetConfig_6D.human_fullcube(base_dir, subN)
+#dcfg = DatasetConfig_6D.human_fullcube(base_dir, subN)
+dcfg = DatasetConfig_6D.simulated_expt_fullcube(base_dir, subN=subN, gt='CIE2000', decay_rate=decay_rate)
 
 #print out summary
 dcfg.print_summary()
@@ -115,13 +116,6 @@ with open(dcfg.mocs_fit_full_path, 'rb') as f:
 #---------------------------------------------------------------------------
 # SECTION 2: load the Wishart model predictions
 # --------------------------------------------------------------------------
-# Navigate to the directory: ELPS_analysis/Experiment_DataFiles/sub#
-# 'Fitted_ColorDiscrimination_4dExpt_Isoluminant plane_sub1_decayRate0.4_nBasisDeg5.pkl'
-
-#OR
-#'META_analysis/ModelFitting_DataFiles/4dTask/CIE/sub1/decayRate0.5'
-#'Fitted_byWishart_Isoluminant plane_4DExpt_300_300_300_5100_AEPsychSampling_EAVC_decayRate0.5_nBasisDeg5_sub1.pkl'
-
 # Load the necessary variables from the file
 with open(dcfg.wishart_full_path, 'rb') as f:
     vars_dict = pickled.load(f)
@@ -160,14 +154,6 @@ else:
 #---------------------------------------------------------------------------
 # SECTION 3: Retrieve model predictions from each bootstrapped dataset
 # --------------------------------------------------------------------------
-# Step 1: Select the bootstrapped data file (choose one as a reference)
-#'ELPS_analysis/Experiment_DataFiles/pilot2/sub1/fits/AEPsych_btst/decayRate0.4'
-#'Fitted_ColorDiscrimination_4dExpt_Isoluminant plane_sub1_decayRate0.4_nBasisDeg5_btst_AEPsych[0].pkl'
-
-#OR
-#'META_analysis/ModelFitting_DataFiles/4dTask/CIE/sub1/decayRate0.4'
-#'Fitted_byWishart_Isoluminant plane_4DExpt_300_300_300_5100_AEPsychSampling_EAVC_decayRate0.4_nBasisDeg5_sub1_btst_AEPsych[0].pkl'
-
 input_fileDir_fits_btst = os.path.join(dcfg.wishart_dir, 
                                        'AEPsych_btst',
                                        f'decayRate{decay_rate}'
@@ -430,11 +416,12 @@ else:
             pickled.dump(MOCS, f)
 
 #%%    
-# Set up output directory for saving figures
+# Set up output directory for saving figures: the matching *_FigFiles folder,
+# e.g. Experiment_DataFiles -> Experiment_FigFiles (participants),
+# ModelFitting_DataFiles -> ModelFitting_FigFiles (simulated 6D observer)
 input_fileDir_fits = deepcopy(dcfg.mocs_fit_dir)
 output_figDir_fits = os.path.join(os.path.dirname(input_fileDir_fits).replace(\
-                                                'Experiment_DataFiles', 
-                                                'Experiment_FigFiles'),
+                                                '_DataFiles', '_FigFiles'),
                                       'comp_validation')
 os.makedirs(output_figDir_fits, exist_ok=True)
 
@@ -587,8 +574,8 @@ for n in range(MOCS['nRefs']):
     ax_n.errorbar(MOCS['vecLen_at_targetPC_Wishart'][n], slc_PMF_MOCS.target_pC,
                   xerr=vecLen_at_targetPC_Wishart_err[n][:, None],
                   c=cmap_n, lw= 3, capsize=4)
-    fig_n.savefig(os.path.join(output_figDir_fits, f"{fig_name_n[:-4]}.pdf"),
-                  bbox_inches='tight')
+    #fig_n.savefig(os.path.join(output_figDir_fits, f"{fig_name_n[:-4]}.pdf"),
+    #              bbox_inches='tight')
     plt.show()
 
 #%%

@@ -75,6 +75,8 @@ flag_sim_resp = False
 #stim_dims == 3:
 # 'ELPS_analysis/Experiment_DataFiles/pilot2/sub1/fits/'
 # 'Fitted_ColorDiscrimination_4dExpt_Isoluminant plane_sub1_decayRate0.5_nBasisDeg5.pkl'
+# 'ELPS_analysis/ModelFitting_DataFiles/6D/CIE2000'
+# 'Fitted_SimTrialData_nonadaptive_6DExpt_CIE2000_dE1.68_beta1.505_sobol_60000total_jitter0.3_seed0_ref0.1_0.1_0.1to0.9_0.9_0.9_decayRate0.4_nBasisDeg5.pkl'
 
 input_fileDir_fits, file_name_fits = select_file_and_get_path()
 # Extract subject number (e.g., 'sub1' → 1)
@@ -107,7 +109,7 @@ num_trials = 300
 nLevels = 12              # number of stimulus levels along the chosen chromatic direction
 trials_per_level = num_trials // nLevels  # repeats per level (e.g., 20)
 nRefs = 20                # number of MOCS validation conditions (e.g., 25 in the eLife paper)
-sobol_seed = 1          # seed for reproducible Sobol sampling
+sobol_seed = 2          # seed for reproducible Sobol sampling
 
 # Define the target performance level (pC) to determine at which stimulus 
 # intensity we achieve this performance.

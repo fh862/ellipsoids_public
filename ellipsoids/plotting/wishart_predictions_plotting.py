@@ -63,8 +63,9 @@ class Plot2DPredSettings(PlotSettingsBase):
     
 @dataclass
 class Plot3DPredSettings(PlotSettingsBase):
-    fig_size: Tuple[float, float] = field(default=(8,5.5)) 
+    fig_size: Tuple[float, float] = field(default=(8,5.5))
     flag_rescale_axes_label: bool = False
+    ticks: Optional[np.ndarray] = None  # tick positions in model space; None uses the grid levels
     visualize_model_pred: bool = True
     visualize_samples: bool = True
     visualize_model_estimatedCov: bool = False
@@ -118,7 +119,7 @@ class Plot3DPredHTMLSettings:
     font_size: float = 12
     tick_font_size: Optional[float] = None
     axis_title_font_size: Optional[float] = None
-    flag_rgb_axis_display: bool = False
+    flag_rescale_axes_label: bool = False
     xlabel: str = "Model space dimension 1"
     ylabel: str = "Model space dimension 2"
     zlabel: str = "Model space dimension 3"
@@ -516,15 +517,10 @@ class WishartPredictionsVisualization(PlottingTools):
         if i == 0 and j == 0:
             fixedRGB_val_temp = self.color_thres.W_unit_to_N_unit(fixedRGB_val_scaled_k)
     
-            contour_2D_label = (
-                f'{settings.contour_2D_label}\nformed at the '
-                f'intersection\nof 3D ellipsoids with {fixedPlane}={fixedRGB_val_temp}'
-            )
-    
             return (
                 settings.scatter_label,
                 settings.contour_3D_label,
-                contour_2D_label,
+                settings.contour_2D_label,
                 settings.fits_label,
                 settings.pred3D_label,
                 settings.pred2D_label,
@@ -833,7 +829,7 @@ class WishartPredictionsVisualization(PlottingTools):
                 axes[1].set_aspect('equal')
                 axes[0].grid(True, alpha=0.3); 
                 axes[1].grid(True, alpha=0.3)
-                ticks = np.unique(grid_est)
+                ticks = settings.ticks if settings.ticks is not None else np.unique(grid_est)
                 if settings.flag_rescale_axes_label:
                     ticks_show = self.color_thres.W_unit_to_N_unit(ticks)
                 else:
@@ -847,6 +843,16 @@ class WishartPredictionsVisualization(PlottingTools):
                     if n == 0: ttl_part1 = 'Projections onto '
                     else: ttl_part1 = 'Slices by '
                     self._configure_labels_and_title(axes[n], title = ttl_part1 + ttl_part2)
+                    # Name the axes after this plane's two varying dimensions: R/G/B when the
+                    # ticks are in RGB units, otherwise the matching model space dimensions
+                    # (the generic labels above always say dimensions 1 and 2)
+                    if settings.flag_rescale_axes_label:
+                        xlbl, ylbl = varyingPlanes[0], varyingPlanes[1]
+                    else:
+                        xlbl = f'Model space dimension {_idx_varying[0] + 1}'
+                        ylbl = f'Model space dimension {_idx_varying[1] + 1}'
+                    axes[n].set_xlabel(xlbl, fontsize = self.st.fontsize)
+                    axes[n].set_ylabel(ylbl, fontsize = self.st.fontsize)
                     axes[n].legend(loc='lower center',bbox_to_anchor=(0.5, -0.45),
                                    fontsize = settings.fontsize)
                 fig.tight_layout()
@@ -1349,13 +1355,13 @@ if (plotDiv) {{
         return f"rgb({r}, {g}, {b})"
 
     def _axis_titles(self):
-        if self.st.flag_rgb_axis_display:
+        if self.st.flag_rescale_axes_label:
             return ("R", "G", "B")
         return (self.st.xlabel, self.st.ylabel, self.st.zlabel)
 
     def _axis_ticktext(self):
         ticks = np.asarray(self.st.ticks, dtype=float)
-        if self.st.flag_rgb_axis_display:
+        if self.st.flag_rescale_axes_label:
             return [f"{(v + 1.0) / 2.0:.2f}" for v in ticks]
         return [f"{v:.2f}" for v in ticks]
         

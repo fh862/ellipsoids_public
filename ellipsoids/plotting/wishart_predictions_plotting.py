@@ -30,7 +30,7 @@ class Plot2DPredSettings(PlotSettingsBase):
     flag_rescale_axes_label: bool = False
     visualize_gt: bool = False
     visualize_gt_only_wSamples: bool = False
-    visualize_model_pred: bool = True
+    visualize_modelpred: bool = True
     visualize_samples: bool = True
     visualize_model_estimatedCov: bool =  False
     samples_colorcoded_resp: bool = False
@@ -66,7 +66,7 @@ class Plot3DPredSettings(PlotSettingsBase):
     fig_size: Tuple[float, float] = field(default=(8,5.5))
     flag_rescale_axes_label: bool = False
     ticks: Optional[np.ndarray] = None  # tick positions in model space; None uses the grid levels
-    visualize_model_pred: bool = True
+    visualize_modelpred: bool = True  # with visualize_modelpred_CI also on, projections are drawn as line contours
     visualize_samples: bool = True
     visualize_model_estimatedCov: bool = False
     visualize_gt: bool = True
@@ -83,7 +83,7 @@ class Plot3DPredSettings(PlotSettingsBase):
     samples_s: float = 10
     samples_alpha: float = 0.5
     samples_label: str = 'Simulated CIELab data'
-    modelpred_lc: Union[str, np.ndarray, List[float]] = 'g'
+    modelpred_lc: Optional[Union[str, np.ndarray, List[float]]] = None  # None: each reference's RGB color
     modelpred_ls: str = '-'
     modelpred_lw: float = 3
     modelpred_alpha: float = 0.5
@@ -102,8 +102,8 @@ class Plot3DPredSettings(PlotSettingsBase):
     fits_label: str = 'Model-estimated cov matrix'
     pred3D_label: str = 'Model-predicted ellipsoid projections'
     pred2D_label: str = 'Model-predicted ellipsoid slices'
-    CI_3D_label: str = 'Range of model-predicted projections'
-    CI_2D_label: str = 'Range of model-predicted slices'
+    CI_3D_label: str = '95% bootstrap CI of ellipsoid projections'
+    CI_2D_label: str = '95% bootstrap CI of ellipsoid slices'
     # These values are fixed and not meant to be changed after creation
     dim_indices: List[int] = field(default_factory=lambda: [0, 1, 2], init=False, repr=False)
     dim_labels: List[str] = field(default_factory=lambda: ['R', 'G', 'B'], init=False, repr=False)
@@ -640,7 +640,7 @@ class WishartPredictionsVisualization(PlottingTools):
                                  lw=settings.sigma_lw,
                                  label = ellipse_label
                                  )
-            if settings.visualize_model_pred:
+            if settings.visualize_modelpred:
                 if settings.modelpred_lc is None: lineC = cm;
                 else: lineC = settings.modelpred_lc
                 # Plot the model predictions as lines.
@@ -731,25 +731,37 @@ class WishartPredictionsVisualization(PlottingTools):
                         #colormap
                         cm = self.color_thres.W_unit_to_N_unit(grid_est[ii,jj,kk])
                         
-                        #model-predicted ellipses (projections)
-                        if settings.visualize_model_pred:
-                            polygon = Polygon(self.model_pred.fitEll_unscaled[ii,jj,kk][idx].T, 
-                                              closed=True, fill=True, color = np.array(cm), 
-                                              alpha = settings.modelpred_polygon_alpha,
-                                              label = pred3D_label)
-                            axes[0].add_patch(polygon)
-                        else:
-                            if settings.visualize_modelpred_CI and\
-                                settings.modelpred_projection_CI is not None:
-                                idx_max_nonan = ~np.isnan(fitEll_max[ii,jj,kk,_idx,0,:])
-                                axes[0].fill(fitEll_max[ii,jj,kk,_idx,0,idx_max_nonan], 
-                                        fitEll_max[ii,jj,kk,_idx,1,idx_max_nonan], 
-                                        color= np.array(cm), label = CI_3D_label, 
-                                        alpha = settings.modelpred_CI_alpha, lw = 0)
-                                idx_min_nonan = ~np.isnan(fitEll_min[ii,jj,kk,_idx,0,:])
-                                axes[0].fill(fitEll_min[ii,jj,kk,_idx,0,idx_min_nonan],
-                                        fitEll_min[ii,jj,kk,_idx,1,idx_min_nonan], 
-                                        color='white', lw = 0)
+                        #model prediction confidence interval (projections)
+                        if settings.visualize_modelpred_CI and\
+                            settings.modelpred_projection_CI is not None:
+                            idx_max_nonan = ~np.isnan(fitEll_max[ii,jj,kk,_idx,0,:])
+                            axes[0].fill(fitEll_max[ii,jj,kk,_idx,0,idx_max_nonan],
+                                    fitEll_max[ii,jj,kk,_idx,1,idx_max_nonan],
+                                    color= np.array(cm), label = CI_3D_label,
+                                    alpha = settings.modelpred_CI_alpha, lw = 0)
+                            idx_min_nonan = ~np.isnan(fitEll_min[ii,jj,kk,_idx,0,:])
+                            axes[0].fill(fitEll_min[ii,jj,kk,_idx,0,idx_min_nonan],
+                                    fitEll_min[ii,jj,kk,_idx,1,idx_min_nonan],
+                                    color='white', lw = 0)
+
+                        #model-predicted ellipses (projections), drawn on top of the CI
+                        if settings.visualize_modelpred:
+                            if settings.visualize_modelpred_CI:
+                                # a line contour, so the CI stays visible; the ellipsoid's projection
+                                # onto this plane is the 2x2 block of its covariance
+                                if settings.modelpred_lc is None: lineC = np.array(cm)
+                                else: lineC = settings.modelpred_lc
+                                viz.plot_ellipse(axes[0], grid_est[ii,jj,kk, idx],
+                                    self.model_pred.Sigmas_thres_grid[ii,jj,kk][idx][:,idx],
+                                    ls = settings.modelpred_ls, lw = settings.modelpred_lw,
+                                    color = lineC, alpha = settings.modelpred_alpha,
+                                    label = pred3D_label)
+                            else:
+                                polygon = Polygon(self.model_pred.fitEll_unscaled[ii,jj,kk][idx].T,
+                                                  closed=True, fill=True, color = np.array(cm),
+                                                  alpha = settings.modelpred_polygon_alpha,
+                                                  label = pred3D_label)
+                                axes[0].add_patch(polygon)
                         
                         #visualize the ground truth 3D projections on 2D 
                         if settings.visualize_gt:
@@ -788,31 +800,31 @@ class WishartPredictionsVisualization(PlottingTools):
                                     color= c, lw=settings.gt_3Dproj_lw,
                                     label=contour_3D_label)#np.array(cm)                                    
                                 
-                        #2d model predicted slices
-                        if settings.visualize_model_pred:
+                        #2d model prediction confidence interval (slices)
+                        if settings.visualize_modelpred_CI and settings.modelpred_slice_CI is not None:
+                            idx_max_nonan = ~np.isnan(fitEll_s_max[ii,jj,kk,_idx,0,:])
+                            axes[1].fill(fitEll_s_max[ii,jj,kk,_idx,0,idx_max_nonan],
+                                    fitEll_s_max[ii,jj,kk,_idx,1,idx_max_nonan],
+                                    color= np.array(cm), label = CI_2D_label,
+                                    alpha = settings.modelpred_CI_alpha, lw = 0)
+                            idx_min_nonan = ~np.isnan(fitEll_s_min[ii,jj,kk,_idx,0,:])
+                            axes[1].fill(fitEll_s_min[ii,jj,kk,_idx,0,idx_min_nonan],
+                                    fitEll_s_min[ii,jj,kk,_idx,1,idx_min_nonan],
+                                    color='white', lw = 0)
+
+                        #2d model predicted slices, drawn on top of the CI
+                        if settings.visualize_modelpred:
                             if settings.modelpred_lc is None:
                                 cmap = np.array(cm)
                             else:
                                 cmap = settings.modelpred_lc
                             viz.plot_ellipse(axes[1], grid_est[ii,jj,kk,idx],\
-                                self.model_pred.pred_slice_2d_ellipse[ii,jj,kk,_idx], 
+                                self.model_pred.pred_slice_2d_ellipse[ii,jj,kk,_idx],
                                 ls = settings.modelpred_ls,
                                 lw=settings.modelpred_lw,
                                 color = cmap,
                                 alpha = settings.modelpred_alpha,
                                 label = pred2D_label)
-
-                        else:
-                            if settings.visualize_modelpred_CI and settings.modelpred_slice_CI is not None:
-                                idx_max_nonan = ~np.isnan(fitEll_s_max[ii,jj,kk,_idx,0,:])
-                                axes[1].fill(fitEll_s_max[ii,jj,kk,_idx,0,idx_max_nonan], 
-                                        fitEll_s_max[ii,jj,kk,_idx,1,idx_max_nonan], 
-                                        color= np.array(cm), label = CI_2D_label, 
-                                        alpha = settings.modelpred_CI_alpha, lw = 0)
-                                idx_min_nonan = ~np.isnan(fitEll_s_min[ii,jj,kk,_idx,0,:])
-                                axes[1].fill(fitEll_s_min[ii,jj,kk,_idx,0,idx_min_nonan],
-                                        fitEll_s_min[ii,jj,kk,_idx,1,idx_min_nonan], 
-                                        color='white', lw = 0)
                                 
                 #plot xref
                 if settings.visualize_samples:

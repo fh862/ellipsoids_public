@@ -561,7 +561,7 @@ if not flag_running_on_hpc:
                               visualize_gt=False,
                               visualize_model_estimatedCov=False,
                               flag_rescale_axes_label=False,
-                              visualize_model_pred=False,
+                              visualize_modelpred=False,
                               ticks=np.linspace(-0.7, 0.7, 5))
 
     for d, val in enumerate(hyper_param_arr):

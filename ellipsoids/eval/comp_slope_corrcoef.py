@@ -63,8 +63,8 @@ slope_sim, corr_coef_sim, slope_CI_sim, corr_coef_CI_sim = (
 input_fileDir_fits_others, file_name_others = select_file_and_get_path()
 
 # Define subject information
-subject_list = [1,2,4,7,8,10]   #[1,2,4,6,7,8,10,11]         # Only used if loading other subjects 
-subject_init = ['CH','ME', 'SG','BH','FM','HG'] #['CH','ME', 'SG','DK','BH','FM','HG', 'FW']
+subject_list = [1,2,4,6,7,8,10,11]         # Only used if loading other subjects [1,2,4,7,8,10]   #
+subject_init = ['CH','ME', 'SG','DK','BH','FM','HG', 'FW'] #['CH','ME', 'SG','BH','FM','HG'] #
 nDatasets = len(subject_list)
 
 # Initialize
@@ -103,12 +103,12 @@ slope_CI_all = np.vstack((slope_CI_sim, slope_CI_data))
 corr_coef_CI_all = np.vstack((corr_coef_CI_sim, corr_coef_CI_data))
 
 print(
-    f"Mean slope: {np.nanmean(slope_all):.3f}; "
-    f"range: {np.nanmin(slope_all):.3f}–{np.nanmax(slope_all):.3f}"
+    f"Mean slope: {np.nanmean(slope_all):.2f}; "
+    f"range: {np.nanmin(slope_all):.2f}–{np.nanmax(slope_all):.2f}"
 )
 print(
-    f"Mean correlation coefficient: {np.nanmean(corr_coef_all):.3f}; "
-    f"range: {np.nanmin(corr_coef_all):.3f}–{np.nanmax(corr_coef_all):.3f}"
+    f"Mean correlation coefficient: {np.nanmean(corr_coef_all):.2f}; "
+    f"range: {np.nanmin(corr_coef_all):.2f}–{np.nanmax(corr_coef_all):.2f}"
 )
 
 # Compute error bars (upper and lower deviations)

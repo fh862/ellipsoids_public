@@ -574,8 +574,8 @@ for n in range(MOCS['nRefs']):
     ax_n.errorbar(MOCS['vecLen_at_targetPC_Wishart'][n], slc_PMF_MOCS.target_pC,
                   xerr=vecLen_at_targetPC_Wishart_err[n][:, None],
                   c=cmap_n, lw= 3, capsize=4)
-    #fig_n.savefig(os.path.join(output_figDir_fits, f"{fig_name_n[:-4]}.pdf"),
-    #              bbox_inches='tight')
+    fig_n.savefig(os.path.join(output_figDir_fits, f"{fig_name_n[:-4]}.pdf"),
+                  bbox_inches='tight')
     plt.show()
 
 #%%

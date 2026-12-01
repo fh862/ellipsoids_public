@@ -9,7 +9,8 @@ Created on Thu Mar 27 12:26:25 2025
 import jax
 jax.config.update("jax_enable_x64", True)
 import numpy as np
-from shapely.geometry import Polygon
+from shapely import get_coordinates
+from shapely.geometry import LineString, Point, Polygon
 from analysis.ellipses_tools import find_inner_outer_contours, distance_to_ellipse_boundary
 
 #%%
@@ -328,6 +329,53 @@ def find_inner_outer_contours_nonellipse(pts_list, central_fraction = 0.95):
     xi, yi = intersection_poly.exterior.xy
     
     return np.array(xu), np.array(yu), np.array(xi), np.array(yi)
+
+def mean_radial_contour(contours, ref, n_angles=360):
+    """
+    Average several closed 2D contours around a shared reference point.
+
+    Casts `n_angles` evenly spaced rays from `ref`, takes each contour's
+    distance from `ref` to its boundary along every ray, averages those
+    distances across contours, and closes the loop. Contours may have
+    different vertex counts. If a ray crosses a contour more than once, its
+    first boundary crossing from the reference is used.
+
+    Used for the mean geodesic prediction across threshold participants and the
+    mean measured contour across suprathreshold participants
+    (comp_equal_colordiff_contours_allsubs.py).
+
+    Parameters
+    ----------
+    contours : list of array-like
+        Each element is an (Ni, 2) closed contour that encloses `ref`, with
+        vertices ordered along the boundary.
+    ref : array-like, shape (2,)
+        Reference point all rays start from.
+    n_angles : int, optional
+        Number of ray directions over [0, 2π).
+
+    Returns
+    -------
+    np.ndarray, shape (n_angles + 1, 2)
+        The mean contour; the last point repeats the first to close the loop.
+    """
+    ref = np.asarray(ref)
+    angles = np.linspace(0, 2 * np.pi, n_angles, endpoint=False)
+    directions = np.column_stack((np.cos(angles), np.sin(angles)))
+    radii = np.empty((len(contours), n_angles))
+    for n, contour in enumerate(contours):
+        polygon = Polygon(contour)
+        if not polygon.contains(Point(ref)):
+            raise ValueError('Each contour must enclose its reference to compute a radial mean.')
+        ray_length = 2 * np.max(np.linalg.norm(np.asarray(contour) - ref, axis=1))
+        for k, direction in enumerate(directions):
+            ray = LineString([ref, ref + ray_length * direction])
+            hits = get_coordinates(polygon.boundary.intersection(ray))
+            if not len(hits):
+                raise ValueError(f'Contour {n}: no boundary crossing at angle {angles[k]}.')
+            radii[n, k] = np.min(np.linalg.norm(hits - ref, axis=1))
+    mean_contour = ref + radii.mean(axis=0)[:, None] * directions
+    return np.vstack((mean_contour, mean_contour[0]))
 
 def find_btst_dataset_within_CI(metric_score, fitEll_btst, CI_percent=0.95,
                                 sort_order="descending"):

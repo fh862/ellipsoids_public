@@ -18,18 +18,19 @@ This script supports two related visualization workflows for Wishart model predi
     - No solid contour lines (no single “reference” subject).
     - Shaded regions: model predictions aggregated across N different subjects.
 
-Notes on implementation:
-- The current code structure is slightly inefficient for workflow (2).
-- For workflow (1), the original dataset is loaded once, and bootstrap datasets
-  are loaded separately, which is efficient.
-- For workflow (2), the same subject’s original dataset file is currently loaded
-  twice. This could be optimized in the future but is not performance-critical
-  for typical use cases.
+Saving (flag_append_data = True): predictions recomputed on the grid are appended
+to the fit and bootstrap files. In workflow (1), the CI is also appended to the fit
+file as 'btst_CI_grid{N}' (inner and outer contours, the indices of the kept
+bootstrap fits, the ranking metric, and the grid), as
+eval/fullgamut_6d/eval_CI_Wishart_grid_3d.py (ellipsoids) does in 3D. Running it
+again with the other ranking metric overwrites the saved CI. For simulated
+observers, plotting/visualize_gt_recovery.py (ellipsoids) loads this CI and shows
+it with the ground truth; this script does not load the ground truth.
 
 See also:
 - eval_btst_vs_org_metric.py (set its ``metric`` variable to match
   ``btst_ranking_metric`` before plotting a 95% bootstrap CI)
-- visualize_bootstrap_CI_atMOCS.py
+- eval_btstCI_Wishart_atMOCS.py
 
 """
 
@@ -39,7 +40,6 @@ import jax.numpy as jnp
 import dill as pickled
 from tqdm import trange
 import numpy as np
-import colour
 import re
 import matplotlib.pyplot as plt
 from dataclasses import replace
@@ -48,11 +48,10 @@ import os
 from analysis.utils_load import get_path
 from analysis.utils_load import select_file_and_get_path, extract_sub_number
 from analysis.color_thres import color_thresholds
-from analysis.simulations_CIELab import SimThresCIELab
 from plotting.wishart_predictions_plotting import WishartPredictionsVisualization,\
     add_CI_ellipses, Plot2DPredSettings
 from core.model_predictions import rerun_model_pred_wExisting_model
-from plotting.wishart_plotting import PlotSettingsBase, add_adaptive_legend
+from plotting.wishart_plotting import PlotSettingsBase
 from analysis.conf_interval import find_inner_outer_contours_for_gridRefs, \
     find_btst_dataset_within_CI
 from dconfig.config_4Ddata import DatasetConfig_4D
@@ -126,7 +125,7 @@ Assumptions:
 """
 
 num_grid_pts_desired = dcfg.num_grid_pts
-flag_append_data = False
+flag_append_data = True
 
 # Construct the key name based on the desired grid size
 key_grid = f'model_pred_Wishart_grid{num_grid_pts_desired}'
@@ -172,7 +171,7 @@ else:
 ##############################################################################
 flag_load_other_subjects = False  # <-- Set True if loading different subjects
 subject_list = [1,2,4,6,7,8,10,11]         # Only used if loading other subjects
-btst_ranking_metric = "AIRM"  # "NBS" (higher is better) or "AIRM" (lower is better)
+btst_ranking_metric = "NBS"  # "NBS" (higher is better) or "AIRM" (lower is better)
 ##############################################################################
 
 # Step 2: Select the bootstrapped data file (choose one as a reference)
@@ -306,7 +305,7 @@ if not flag_load_other_subjects:
         )
 
     # NBS keeps the largest scores; AIRM keeps the smallest distances.
-    params_ell_within_CI, *_ = find_btst_dataset_within_CI(
+    params_ell_within_CI, idx_keep_metric, _ = find_btst_dataset_within_CI(
         metric_sum,
         np.moveaxis(params_ell_array, -2, 0), 
         CI_percent=0.95,
@@ -323,59 +322,25 @@ else:
 fitEll_min, fitEll_max = find_inner_outer_contours_for_gridRefs(
     np.moveaxis(params_ell_within_CI, 0, -2)
     )
-        
-#%%           
-# -------------------------------------------------------------------------
-# Optional: load ground-truth predictions (simulated datasets only)
-# -------------------------------------------------------------------------
-# Ground truth is only defined for simulated data (e.g., CIE-based observers).
-# For real experimental data, there is no “true” covariance/threshold field.
-flag_load_gt = False  # toggle: load a ground-truth file for comparison
-if flag_load_gt:
-    # Select a ground-truth pickle file (typically contains model predictions
-    # computed directly from the generative simulation / observer model)
-    #
-    # Example:
-    #   'ELPS_analysis/ModelFitting_DataFiles/2D_oddity_task/Isoluminant plane'
-    #   'Fitted_isothreshold_Isoluminant plane_CIE1994_sim18000total_'+\
-    #       'samplingNearContour_jitter0.3_seed0_bandwidth0.005_decay0.4_oddity.pkl'
-    gt_fileDir_fits, gt_file_name = select_file_and_get_path()
-    gt_full_path = os.path.join(gt_fileDir_fits, gt_file_name)
 
-    # Load ground-truth variables
-    with open(gt_full_path, 'rb') as f:
-        vars_dict_gt = pickled.load(f)
+#%% Optionally append the bootstrap CI to the fit file
+# Same layout as eval_CI_Wishart_grid_3d.py, so the CI can be reused (e.g., shown
+# with the ground truth for simulated observers) without repeating the bootstrap
+# calculations. Only bootstrap CIs are saved: a CI across subjects does not belong
+# to the selected subject's fit.
+if flag_append_data and not flag_load_other_subjects:
+    vars_dict[f'btst_CI_grid{num_grid_pts_desired}'] = {
+        'modelpred_CI': np.concatenate((fitEll_min[None], fitEll_max[None])),  # (2: inner/outer, *grid_shape, 2: x/y, nTheta)
+        'idx_btst_kept': idx_keep_metric,                 # bootstrap fits the CI is built from
+        'btst_ranking_metric': btst_ranking_metric.upper(),  # how they were ranked ("NBS" or "AIRM")
+        'grid': grid,                                     # grid of reference locations
+    }
+    with open(full_path, 'wb') as f:
+        pickled.dump(vars_dict, f)
 
-    # Retrieve ground-truth model predictions evaluated on the desired grid
-    # Priority:
-    #   1) Use cached predictions for grid{num_grid_pts_desired} if present
-    #   2) Otherwise fall back to the default predictions, but require that
-    #      they already match the desired grid size (no recomputation here)
-    if key_grid in vars_dict_gt:
-        gt_model_pred = deepcopy(vars_dict_gt[key_grid])
-    else:
-        gt_model_pred = deepcopy(vars_dict_gt['model_pred_Wishart'])
-
-        num_grid_pts = gt_model_pred.fitEll_scaled.shape[0]
-        if num_grid_pts != num_grid_pts_desired:
-            raise ValueError(
-                "Ground-truth model predictions were computed on a "
-                f"{num_grid_pts}×{num_grid_pts} grid, but "
-                f"{num_grid_pts_desired}×{num_grid_pts_desired} was requested."
-            )
-
-    # Use GT ellipses as the reference overlay in the visualization
-    reference_ell_vis = gt_model_pred.fitEll_unscaled
-    fig_name_ext = '_wGroundTruth'
-
-else:
-    # Simulated data, but user chose not to load ground truth
-    reference_ell_vis = model_pred.fitEll_unscaled
-    fig_name_ext = ''
-
-#%% 
+#%%
 #---------------------------------------------------------------------------
-# SECTION 5: visualize the model predictions with confidence intervals
+# SECTION 4: visualize the model predictions with confidence intervals
 # --------------------------------------------------------------------------
 output_figDir_fits = os.path.join(input_fileDir_fits.replace('DataFiles', 'FigFiles'))
 if flag_load_other_subjects:
@@ -386,7 +351,7 @@ if flag_load_other_subjects:
     )
     fig_name = re.sub(r"sub\d+", "groupData", file_name[:-4])
 else:
-    fig_name = f"{file_name[:-4]}_wBtstCI{fig_name_ext}"
+    fig_name = f"{file_name[:-4]}_wBtstCI"
 
     if btst_ranking_metric.upper() == "AIRM":
         fig_name += "_sortedAIRM"
@@ -399,7 +364,7 @@ pltSettings_base = PlotSettingsBase(fig_dir=output_figDir_fits, fontsize = 8)
 pred2D_settings = replace(Plot2DPredSettings(), **pltSettings_base.__dict__)
 pred2D_settings = replace(pred2D_settings, 
                           visualize_samples= False,
-                          visualize_gt = False, #if flag_load_other_subjects else True,
+                          visualize_gt = False,
                           visualize_model_estimatedCov = False,
                           flag_rescale_axes_label = False,
                           visualize_modelpred = True,
@@ -408,11 +373,6 @@ pred2D_settings = replace(pred2D_settings,
                           ticks = np.linspace(-0.7, 0.7,5),
                           modelpred_lw = 0.75,
                           modelpred_ls = '-',
-                          gt_lw = 0.5, 
-                          gt_lc = 'k',
-                          gt_label = 'Model predictions (original dataset)' \
-                              if not flag_load_gt else 'Ground truths',
-                          gt_ls = '-',  
                           title =f'decay rate = {model_pred.model.decay_rate}',
                           fig_name = fig_name) 
 # Initialize Visualization Class for Wishart Predictions
@@ -421,7 +381,7 @@ wishart_pred_vis_wCI = WishartPredictionsVisualization(expt_trial,
                                                        model_pred, 
                                                        color_thres_data,
                                                        settings = pltSettings_base,
-                                                       save_fig = True)
+                                                       save_fig = False)
 # Create figure and axes for plotting
 fig, ax = plt.subplots(1, 1, figsize=pred2D_settings.fig_size, dpi=pred2D_settings.dpi)
 
@@ -443,6 +403,5 @@ for idx in np.ndindex(grid.shape[:-1]):
                     alpha = 0.5)
 
 # Overlay model predictions (joint fits) onto the same axes
-wishart_pred_vis_wCI.plot_2D(grid, gt_ellipses= reference_ell_vis, 
-                             ax=ax, settings=pred2D_settings)
+wishart_pred_vis_wCI.plot_2D(grid, ax=ax, settings=pred2D_settings)
 

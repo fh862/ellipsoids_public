@@ -34,7 +34,7 @@ script once for NBS and again for AIRM does not recompute covariance matrices.
 A metric-specific NPZ beside the bootstrap pickles stores the shared grid and
 all bootstrap metric arrays, with the bootstrap index along the first axis.
 
-Downstream scripts such as ``visualize_CI_Wishart_grid_2d.py`` sum the selected
+Downstream scripts such as ``eval_CI_Wishart_grid_2d.py`` sum the selected
 fine-grid values to obtain one score per bootstrap dataset. NBS must be ranked
 in descending order, whereas AIRM must be ranked in ascending order.
 """

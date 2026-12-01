@@ -785,21 +785,8 @@ class WishartPredictionsVisualization(PlottingTools):
                                              model_pred_cov_2d_slice[ii,jj,kk,_idx],
                                 color=settings.sigma_lc, lw= settings.sigma_lw, 
                                 linestyle = settings.sigma_ls,
-                                alpha = settings.sigma_alpha, label = fits_label)  
-                            
-                        #2d ground truth slices
-                        if settings.visualize_gt:
-                            viz.plot_ellipse(axes[1], grid_est[ii,jj,kk,idx],
-                                gt_slice_2d_ellipse[ii,jj,kk,_idx],
-                                color = settings.gt_lc, linestyle = settings.gt_ls,
-                                lw=settings.gt_lw, alpha = settings.gt_alpha,
-                                label = contour_2D_label)    
-                            if settings.visualize_gt_proj_slice_one_plot:
-                                viz.plot_ellipse(axes[1], grid_est[ii,jj,kk, idx],
-                                    gt_covMat[ii,jj,kk][idx][:,idx],ls = '-',
-                                    color= c, lw=settings.gt_3Dproj_lw,
-                                    label=contour_3D_label)#np.array(cm)                                    
-                                
+                                alpha = settings.sigma_alpha, label = fits_label)
+
                         #2d model prediction confidence interval (slices)
                         if settings.visualize_modelpred_CI and settings.modelpred_slice_CI is not None:
                             idx_max_nonan = ~np.isnan(fitEll_s_max[ii,jj,kk,_idx,0,:])
@@ -825,7 +812,20 @@ class WishartPredictionsVisualization(PlottingTools):
                                 color = cmap,
                                 alpha = settings.modelpred_alpha,
                                 label = pred2D_label)
-                                
+
+                        #2d ground truth slices, drawn last so they stay visible (as in the projection panel)
+                        if settings.visualize_gt:
+                            viz.plot_ellipse(axes[1], grid_est[ii,jj,kk,idx],
+                                gt_slice_2d_ellipse[ii,jj,kk,_idx],
+                                color = settings.gt_lc, linestyle = settings.gt_ls,
+                                lw=settings.gt_lw, alpha = settings.gt_alpha,
+                                label = contour_2D_label)
+                            if settings.visualize_gt_proj_slice_one_plot:
+                                viz.plot_ellipse(axes[1], grid_est[ii,jj,kk, idx],
+                                    gt_covMat[ii,jj,kk][idx][:,idx],ls = '-',
+                                    color= c, lw=settings.gt_3Dproj_lw,
+                                    label=contour_3D_label)#np.array(cm)
+
                 #plot xref
                 if settings.visualize_samples:
                     slc_idx_samples = np.where(np.abs(self.trial_data.xref_all[:,_idx]-(fixedRGB_val_scaled_k)) < 1e-4)

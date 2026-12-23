@@ -100,10 +100,10 @@ base_dir = get_path("dropbox_root_mac")
 subN = 1
 decay_rate = 0.4
 # choose one dataset
-#dcfg = DatasetConfig_4D_MOCS.human_isoluminant(base_dir, subN, decay_rate = decay_rate)
+dcfg = DatasetConfig_4D_MOCS.human_isoluminant(base_dir, subN, decay_rate = decay_rate)
 #dcfg = DatasetConfig_4D_MOCS.simulated_isoluminant(base_dir)
 #dcfg = DatasetConfig_6D.human_fullcube(base_dir, subN)
-dcfg = DatasetConfig_6D.simulated_expt_fullcube(base_dir, subN=subN, gt='CIE2000', decay_rate=decay_rate)
+#dcfg = DatasetConfig_6D.simulated_expt_fullcube(base_dir, subN=subN, gt='CIE2000', decay_rate=decay_rate)
 
 #print out summary
 dcfg.print_summary()
@@ -126,7 +126,7 @@ key_gridMOCS = 'model_pred_Wishart_MOCS'
 flag_append_data = True
 
 if key_gridMOCS in vars_dict:
-    print('Loading data [model predictions] ...')
+    print('Loading model predictions ...')
     model_pred_Wishart_MOCS = vars_dict[key_gridMOCS]
 else:
     # Retrieve the variables of interest from the loaded dictionary
@@ -142,7 +142,7 @@ else:
             )
     # Optionally append results to the pickle
     if flag_append_data:
-        print('Appending data [model predictions] ...')
+        print('Appending model predictions ...')
         vars_dict[key_gridMOCS] = model_pred_Wishart_MOCS
         vars_dict['grid_MOCS'] = grid_MOCS
 
@@ -165,7 +165,7 @@ btst_list = list(range(120))
 nBtst = len(btst_list)
 
 # Rank bootstraps using "NBS" (higher is better) or "AIRM" (lower is better).
-btst_ranking_metric = "AIRM"
+btst_ranking_metric = "NBS"
 if btst_ranking_metric not in {"NBS", "AIRM"}:
     raise ValueError('btst_ranking_metric must be either "NBS" or "AIRM".')
 ranking_key = f"{btst_ranking_metric}_fine_grid"
@@ -369,7 +369,7 @@ if key_matched_btst_analysis in MOCS:
     ).strip().lower() in {"y", "yes"}
 
 if key_matched_btst_analysis in MOCS and not overwrite_matched_btst_analysis:
-    print('Loading data [correlation analysis] ...')
+    print('Loading correlation analysis ...')
     for name in var_names:
         globals()[name] = MOCS[key_matched_btst_analysis][name]
 else:
@@ -406,7 +406,7 @@ else:
     corr_coef_btst_CI = corr_coef_btst_sorted[idx_bds_CI]
 
     if flag_append_data:
-        print('Appending data [correlation analysis] ...')
+        print('Appending correlation analysis ...')
         # Package all computed variables into a dictionary for saving
         slope_corr_analysis_matched_btst = {name: eval(name) for name in var_names}
         MOCS[key_matched_btst_analysis] = slope_corr_analysis_matched_btst
@@ -514,7 +514,7 @@ if dcfg.stim_dims == 2:
               fontsize = pred2D_settings.fontsize-1)
     # Save figure
     fig_name = f"{dcfg.wishart_file_name[:-4]}_comparison_btw_MOCS_WishartPredictions_wBtstCI.pdf"
-    fig.savefig(os.path.join(output_figDir_fits, fig_name), bbox_inches='tight')
+    #fig.savefig(os.path.join(output_figDir_fits, fig_name), bbox_inches='tight')
     plt.show()
 
 #%%
@@ -574,8 +574,8 @@ for n in range(MOCS['nRefs']):
     ax_n.errorbar(MOCS['vecLen_at_targetPC_Wishart'][n], slc_PMF_MOCS.target_pC,
                   xerr=vecLen_at_targetPC_Wishart_err[n][:, None],
                   c=cmap_n, lw= 3, capsize=4)
-    fig_n.savefig(os.path.join(output_figDir_fits, f"{fig_name_n[:-4]}.pdf"),
-                  bbox_inches='tight')
+    #fig_n.savefig(os.path.join(output_figDir_fits, f"{fig_name_n[:-4]}.pdf"),
+    #              bbox_inches='tight')
     plt.show()
 
 #%%
@@ -600,7 +600,7 @@ numOverlaps_text_loc = settings_bds["numOverlaps_text_loc"]
 pltSettings_base2 = PlotSettingsBase(fig_dir=output_figDir_fits, fontsize=9.5)
 vis_MOCS = MOCSTrialsVisualization(MOCS['fit_PMF_MOCS'],
                                    settings = pltSettings_base2,
-                                   save_fig= True
+                                   save_fig= False
                                    )
 
 predComp_settings = replace(PlotThresCompSettings(), **pltSettings_base2.__dict__)
@@ -614,18 +614,17 @@ predComp_settings = replace(predComp_settings,
                             corr_text_loc = corr_txt_loc,
                             slope_text_loc = slope_txt_loc,
                             numOverlaps_text_loc = numOverlaps_text_loc,
-                            xlabel = 'Threshold distance (validation)',
-                            ylabel = 'Threshold distance (WPPM)',
                             cmap = cmap_allref,
                             fig_name = f"{dcfg.wishart_file_name[:-4]}_comparison_"+\
                                 "btw_MOCS_WishartPredictions_wBtstCI.pdf"
                             )
 # plot the comparison of thresholds between AEPsych predictions and MOCS predictions
-vis_MOCS.plot_comparison_thres(thres_Wishart = MOCS['vecLen_at_targetPC_Wishart'],
+vis_MOCS.plot_comparison_thres(est_x = [fit.stim_at_targetPC for fit in MOCS['fit_PMF_MOCS']],
+                               est_y = MOCS['vecLen_at_targetPC_Wishart'],
+                               est_x_err = [fit.stim_at_targetPC_95btstErr for fit in MOCS['fit_PMF_MOCS']],
                                slope_org = slope_modelPred_org.item(),
                                slope_CI= slope_btst_CI,
-                               xref_unique = MOCS['xref_unique'],
-                               thres_Wishart_95btstErr = vecLen_at_targetPC_Wishart_err,
+                               est_y_err = vecLen_at_targetPC_Wishart_err,
                                corr_coef_org = corr_coef_modelPred_org,
                                corr_coef_CI = corr_coef_btst_CI,
                                num_overlaps=num_overlaps,

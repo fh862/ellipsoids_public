@@ -68,7 +68,7 @@ from plotting.wishart_plotting import PlotSettingsBase
 base_dir = get_path("dropbox_root_mac")
 
 #change the knob here
-subN = 7
+subN = 1
 
 # choose one dataset
 #dcfg = DatasetConfig_6D.human_fullcube(base_dir, subN)
@@ -354,10 +354,11 @@ predComp_settings = replace(predComp_settings,
                                         "_WishartPredictions.pdf"
                             )
 
-vis_MOCS.plot_comparison_thres(thres_Wishart = vecLen_at_targetPC_Wishart,
+vis_MOCS.plot_comparison_thres(est_x = [fit.stim_at_targetPC for fit in fit_PMF_MOCS],
+                               est_y = vecLen_at_targetPC_Wishart,
+                               est_x_err = [fit.stim_at_targetPC_95btstErr for fit in fit_PMF_MOCS],
                                slope_org = slope_modelPred_org.item(),
                                slope_CI= slope_modelPred_btst_CI,
-                               xref_unique = xref_unique,
                                corr_coef_org = corr_coef_modelPred_org,
                                corr_coef_CI = corr_coef_modelPred_btst_CI,
                                settings = predComp_settings

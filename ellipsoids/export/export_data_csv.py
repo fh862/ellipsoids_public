@@ -555,9 +555,10 @@ if flag_debug_plot:
                                     cmap = cmap_allref,
                                     )
         # plot the comparison of thresholds between AEPsych predictions and MOCS predictions
-        vis_MOCS.plot_comparison_thres(thres_Wishart = L2norm_thres_Wishart_org,
+        vis_MOCS.plot_comparison_thres(est_x = [fit.stim_at_targetPC for fit in vars_dict_MOCS['fit_PMF_MOCS']],
+                                       est_y = L2norm_thres_Wishart_org,
+                                       est_x_err = [fit.stim_at_targetPC_95btstErr for fit in vars_dict_MOCS['fit_PMF_MOCS']],
                                        slope_org = vars_dict_MOCS['slope_corr_analysis_matched_btst']['slope_modelPred_org'].item(),
                                        slope_CI= slope_corr_dict['slope_btst_CI'],
-                                       xref_unique = xref_unique_MOCS,
-                                       thres_Wishart_95btstErr = L2norm_thres_Wishart_CI_err,
+                                       est_y_err = L2norm_thres_Wishart_CI_err,
                                        settings = predComp_settings)

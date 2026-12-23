@@ -49,10 +49,8 @@ class PlotThresCompSettings(PlotSettingsBase):
     lw: int = 3
     alpha: float = 0.8
     marker: str = 'o'
-    xlabel: str = ("Predicted Euclidean distance between ref and comp \n"
-                   "for 66.7% correct (MOCS trials, Weibull function)")
-    ylabel: str = ("Predicted Euclidean distance between ref and comp \n"
-                   "for 66.7% correct (AEPsych trials, Wishart model)")
+    xlabel: str = 'Threshold distance (validation)'
+    ylabel: str = 'Threshold distance (WPPM)'
     num_ticks: int = 6
     line_fit_CI_alpha: float = 0.1
     line_fit_CI_lc: Union[str, np.ndarray, List[float]] = field(default_factory=lambda: [0,0,0])
@@ -177,10 +175,10 @@ PlotThresComp3DSettings_bds = {
         'numOverlaps_text_loc':[0.035,0.2]
     },    
     'sub10': {
-        'bds': np.array([0, 0.25]),
-        'corr_text_loc': [0.035, 0.23],
-        'slope_text_loc': [0.035, 0.215],
-        'numOverlaps_text_loc':[0.035,0.2]
+        'bds': np.array([0, 0.40]),
+        'corr_text_loc': [0.035, 0.37],
+        'slope_text_loc': [0.035, 0.35],
+        'numOverlaps_text_loc':[0.035,0.33]
     },
 }
     
@@ -294,10 +292,20 @@ class MOCSTrialsVisualization(PlottingTools):
                  
         return fig, ax
 
-    def plot_comparison_thres(self, thres_Wishart, slope_org, slope_CI, xref_unique,
+    def plot_comparison_thres(self, est_x, est_y, slope_org, slope_CI,
                               settings: PlotThresCompSettings, ax = None,
-                              thres_Wishart_95btstErr=None, corr_coef_org = None,
-                              corr_coef_CI = None, num_overlaps = None):
+                              est_x_err = None, est_y_err = None,
+                              corr_coef_org = None, corr_coef_CI = None,
+                              num_overlaps = None):
+        # est_x, est_y: (nConds,) estimates on the x- and y-axis, one per condition.
+        # est_x_err, est_y_err: (nConds, 2) error-bar lengths, i.e., distances from
+        # the estimate to its lower and upper bound; None draws no error bars.
+        nConds = len(est_y)
+        if len(est_x) != nConds:
+            raise ValueError(f"est_x has {len(est_x)} conditions, est_y has {nConds}.")
+        err = {'xerr': est_x_err, 'yerr': est_y_err}
+        err = {k: np.asarray(v) for k, v in err.items() if v is not None}
+
         # Create a new figure and axis if none are provided
         if ax is None:
             fig, ax = plt.subplots(1, 1, figsize= settings.fig_size, dpi= settings.dpi)
@@ -312,35 +320,21 @@ class MOCSTrialsVisualization(PlottingTools):
         ax.plot(settings.bds, settings.bds*slope_org, 
                  color = settings.line_fit_mean_lc, 
                  label = settings.line_fit_mean_label)
-        for n in range(len(self.fit_PMF_MOCS)):
+        for n in range(nConds):
             if settings.cmap is None:
                 cmap_n = np.array([0,0,0])
             else:
                 cmap_n = settings.cmap[n]
-            
-            if thres_Wishart_95btstErr is not None:
-                ax.errorbar(
-                    self.fit_PMF_MOCS[n].stim_at_targetPC, 
-                    thres_Wishart[n],
-                    xerr= self.fit_PMF_MOCS[n].stim_at_targetPC_95btstErr[:, None], 
-                    yerr= thres_Wishart_95btstErr[n][:, None],
-                    marker= settings.marker,
-                    c = cmap_n,
-                    alpha = settings.alpha,
-                    ms = settings.ms,#10
-                    lw = settings.lw #3
-                )
-            else:
-                ax.errorbar(
-                    self.fit_PMF_MOCS[n].stim_at_targetPC, 
-                    thres_Wishart[n],
-                    xerr= self.fit_PMF_MOCS[n].stim_at_targetPC_95btstErr[:, None], 
-                    marker= settings.marker,
-                    c = cmap_n,
-                    alpha = settings.alpha,
-                    ms = settings.ms,#10
-                    lw = settings.lw #3
-                )                
+            ax.errorbar(
+                est_x[n],
+                est_y[n],
+                **{k: v[n][:, None] for k, v in err.items()},
+                marker= settings.marker,
+                c = cmap_n,
+                alpha = settings.alpha,
+                ms = settings.ms,#10
+                lw = settings.lw #3
+            )
         #add stats to the figure
         if (corr_coef_org is not None) and (corr_coef_CI is not None):
             ax.text(*settings.corr_text_loc,
@@ -352,7 +346,7 @@ class MOCSTrialsVisualization(PlottingTools):
                      fontsize = settings.fontsize-1)
         if num_overlaps is not None:
             ax.text(*settings.numOverlaps_text_loc,
-                    f"Overlapped CIs: {num_overlaps} / {len(self.fit_PMF_MOCS)}",
+                    f"Overlapped CIs: {num_overlaps} / {nConds}",
                     fontsize = settings.fontsize-1)
         # Add diagonal line for reference
         ax.set_xlim(settings.bds)

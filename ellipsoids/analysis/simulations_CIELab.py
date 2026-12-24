@@ -52,7 +52,7 @@ class SimThresCIELab:
         self.background_rgb = self.background if self.background_space == "rgb" else None
         self.background_xyY = self.background if self.background_space == "xyy" else None
         
-        #load T_cones, B_monitor, M_LMSToXYZ
+        #load B_monitor and the CIE 1931 color matching functions (T_xyz)
         self._load_required_files(file_date)
                 
         # compute transformation matrices from XYZ -> RGB and vice versa

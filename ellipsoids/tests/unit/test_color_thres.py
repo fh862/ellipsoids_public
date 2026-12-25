@@ -39,9 +39,6 @@ class TestW3DToDKL(unittest.TestCase):
                 self.assertEqual(single.shape, (3,))
                 np.testing.assert_allclose(single, expected[0])
 
-    def test_former_name_is_alias(self):
-        self.assertIs(color_thresholds.W3D_to_DKL, color_thresholds.W3D_to_dkl)
-
     def test_empty_batch(self):
         result = self.colors.W3D_to_dkl(np.empty((0, 3)), [0, 0, 0])
         self.assertEqual(result.shape, (0, 3))

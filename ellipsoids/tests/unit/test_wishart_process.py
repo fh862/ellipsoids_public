@@ -11,7 +11,20 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
+from core import chebyshev
 from core.wishart_process import WishartProcessModel
+
+
+@pytest.mark.parametrize("degree", range(1, 7))
+def test_chebyshev_basis_matches_numpy(degree):
+    """Basis rows evaluate to T_0 ... T_{degree-1} (numpy reference)."""
+    x = np.linspace(-1, 1, 11)
+    np.testing.assert_allclose(
+        chebyshev.evaluate(chebyshev.chebyshev_basis(degree), jnp.array(x)),
+        np.polynomial.chebyshev.chebvander(x, degree - 1),
+        atol=1e-12,
+    )
+
 
 # ---------------------------------------------------------------------------
 # Shared fixtures

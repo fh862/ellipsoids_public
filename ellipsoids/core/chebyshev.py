@@ -22,7 +22,7 @@ def chebyshev_basis(degree):
     Parameters
     ----------
     degree : int
-        Degree of the polynomial basis.
+        Number of basis functions, from T_0 through T_{degree-1}.
 
     Returns
     --------
@@ -31,6 +31,9 @@ def chebyshev_basis(degree):
         the coefficents of the Chebyshev polynomial
         sequence.
     """
+
+    if degree == 1:
+        return jnp.ones((1, 1))  # T_0(x) = 1
 
     twox = np.zeros(degree)
     twox[-2] = 2.0

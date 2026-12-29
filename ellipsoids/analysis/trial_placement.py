@@ -794,12 +794,10 @@ class TrialPlacement_sobolRef_W(TrialPlacement_CIELab):
         
         # References in the varying subspace, shape: (len(vd), nSims)
         ref_v = np.asarray(self.sim["ref"][vd], dtype=float)
-        
-        # 1) Compute local noise covariances Σ(ref) from the fitted model.
-        #    Many APIs take points as (nSims, D), hence the transpose.
-        U = self.model.compute_U(self.W_est, ref_v.T)    # expected: (nSims, ndims, ndims + 1)
-        Sigmas = self.model.compute_Sigmas(U)            # expected: (nSims, ndims, ndims)
-        
+
+        # 1) Local noise covariances Σ(ref) from the ground truth: (nSims, ndims, ndims)
+        Sigmas = self._compute_Sigmas(ref_v)
+
         # Distance to the ellipse (2D) or ellipsoid (3D) boundary along a direction.
         # covMat_to_ellParamsQ returns the rotation angles these expect: theta in 2D,
         # theta and phi in 3D.
@@ -822,7 +820,6 @@ class TrialPlacement_sobolRef_W(TrialPlacement_CIELab):
         
         # Store intermediates for debugging / inspection
         self.sim.update({
-            "U": U,
             "Sigmas": Sigmas,
             "vecLength_thres_approx": vecLength_thres_approx,
         })
@@ -830,7 +827,38 @@ class TrialPlacement_sobolRef_W(TrialPlacement_CIELab):
         # Approximate threshold comparisons in varying subspace
         comp_thres = ref_v + vecLength_thres_approx
         return comp_thres
-    
+
+    def _compute_Sigmas(self, ref_v):
+        """
+        Noise covariances Σ(ref) of the fitted Wishart model at the references.
+
+        Used for: _find_comp_thres_approx. A subclass with another ground truth
+        overrides this (e.g. TrialPlacement_EuclidSpace in ellipsoids_private).
+        ref_v (ndims, nSims) in W units -> Sigmas (nSims, ndims, ndims). U is
+        kept in self.sim for inspection.
+        """
+        # The model takes points as (nSims, ndims), hence the transpose
+        U = self.model.compute_U(self.W_est, ref_v.T)    # (nSims, ndims, ndims + 1)
+        self.sim["U"] = U
+        return self.model.compute_Sigmas(U)
+
+    def _compute_Sigmas_scaler(self):
+        """
+        Scalar that enlarges a unit-noise ellipse/ellipsoid to the threshold contour.
+
+        Used for: run_sim (approximate placement). A subclass with another ground
+        truth overrides this. `compute_radii_scaler_to_reach_targetPC` draws unit
+        Gaussian samples for (xref, x0, x1), increases the separation between xref
+        and x1, and returns the separation at which the oddity task reaches the
+        fit's target_pC (e.g. 66.7%). Seeded so that the same random_seed
+        reproduces the same trials.
+        """
+        scaler, *_ = compute_radii_scaler_to_reach_targetPC(
+            self.gt_model_pred.target_pC, ndims=self.config.ndims,
+            seed=self.config.random_seed
+        )
+        return scaler
+
     def run_sim_1ref(self, ref, comp):
         """
         Simulate oddity-task responses for a batch of trials, using the Wishart model
@@ -909,17 +937,7 @@ class TrialPlacement_sobolRef_W(TrialPlacement_CIELab):
             #     performance (e.g., 66.7% correct for 3AFC oddity).
             #   - Then enlarge the local covariance ellipse by this scalar and intersect it
             #     with each direction to get an approximate threshold point.
-            #
-            # Internally, `compute_radii_scaler_to_reach_targetPC` typically:
-            #   * draws samples from unit Gaussians for (xref, x0, x1),
-            #   * increases the separation between xref and x1,
-            #   * evaluates the observer model’s p(correct),
-            #   * returns the separation needed to hit `target_pC`.
-            # Seeded so that the same random_seed reproduces the same trials
-            self.Sigmas_scaler, *_ = compute_radii_scaler_to_reach_targetPC(
-                self.gt_model_pred.target_pC, ndims = self.config.ndims,
-                seed = self.config.random_seed
-            )
+            self.Sigmas_scaler = self._compute_Sigmas_scaler()
             stim_thres = self._find_comp_thres_approx()
         else:
             # Exact thresholding:

@@ -25,8 +25,10 @@ bounded between −1 and 1 in W) or 3 (6D, RGB cube), but the ground-truth fit
 loaded in Section 1 is the 6D one; a 4D run needs a 2D fit.
 
 Outputs (in ELPS_analysis/Simulation_DataFiles/<N>D/AEPsych/): the AEPsych
-database (.db) and a pickle (.pkl) with the simulated trials, to be fitted with
-fit_6d_simobserver.py.
+database (.db) and a pickle (.pkl) with the simulated trials. Before fitting,
+sim_observer_responses.py (ellipsoids_private) adds the fallback and MOCS trials,
+with responses from the same ground truth, and saves everything as one
+session-like file, which fit_6d_human.py fits.
 
 NOTE: the environment needs both AEPsych and JAX (for the ground-truth
 predictions), as the experiment's environment does.

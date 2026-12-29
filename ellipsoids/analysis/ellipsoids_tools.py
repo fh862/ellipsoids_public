@@ -197,9 +197,17 @@ def EllipsoidSurfaceMesh(radii, center, eigenVectors, nu = 120, nv = 240,
         Surface coordinates of the ellipsoid. The last azimuth column duplicates
         the first to close the seam at φ=0/2π (useful for some renderers).
     """
+    # Eigenvectors are defined only up to sign, so they may form a reflection
+    # (det = -1). That maps the sphere inside out (surface normals point
+    # inward) and lit renderers shade the wrong side. Flip the last axis to
+    # make it a rotation; the ellipsoid itself is unchanged.
+    eigenVectors = np.array(eigenVectors, float)
+    if np.linalg.det(eigenVectors) < 0:
+        eigenVectors[:, 2] *= -1
+
     # Affine map: unit-sphere → axis-aligned ellipsoid (scale) → world frame (rotate)
     # p_world = eigenVectors @ diag(radii) @ p_sphere + center
-    sphere_to_ellipsoid = np.asarray(eigenVectors, float) @ np.diag(np.asarray(radii, float))
+    sphere_to_ellipsoid = eigenVectors @ np.diag(np.asarray(radii, float))
 
     # Angular parameterization of the unit sphere
     theta = np.linspace(0.0, np.pi,   int(nu))   # polar angle
@@ -572,30 +580,28 @@ def slice_ellipsoid_byPlane(center, radii, eigenvectors, plane_v1, plane_v2,
     
     return sliced_ellipse, [M, eigvals, eigvecs, semi_axes, rot_angle]
 
-def distance_to_ellipsoid_boundary(a, b, c, theta_deg, phi_deg, dx, dy, dz):
+def distance_to_ellipsoid_boundary(a, b, c, eigvecs, dx, dy, dz):
     """
     Computes the distance from the center of a rotated ellipsoid to its boundary
     along a direction (dx, dy, dz).
 
     Ellipsoid model:
       - Axis-aligned ellipsoid: (x/a)^2 + (y/b)^2 + (z/c)^2 = 1
-      - Rotated so the *major axis* (the 'a' axis) points in direction given by
-        spherical angles (theta_deg, phi_deg), where:
-          theta: azimuth in x-y plane from +x toward +y (degrees)
-          phi:   inclination from +z (degrees), 0..180
+      - Rotated by R = eigvecs, whose columns are the world-space directions of
+        the a, b and c axes. The boundary is x^T Q x = 1 with
+        Q = R diag(1/a^2, 1/b^2, 1/c^2) R^T, so r = 1 / sqrt(d^T Q d).
 
-    NOTE
-    ----
-    Using only (theta, phi) fixes the major-axis direction but does NOT fully fix
-    the ellipsoid orientation (rotation about the major axis is still free). This
-    implementation chooses a canonical rotation with "zero roll".
+    The full rotation is needed: the major-axis angles alone leave the rotation
+    about the major axis free, which places b and c along the wrong axes unless b = c.
 
     Parameters
     ----------
     a, b, c : float
-        Semi-axis lengths (a is treated as the axis aligned with (theta, phi) after rotation).
-    theta_deg, phi_deg : float
-        Orientation angles (degrees) of the 'a' axis in world coordinates.
+        Semi-axis lengths.
+    eigvecs : ndarray, shape (3, 3)
+        Unit axis directions as columns, in the order of (a, b, c), e.g. the
+        eigenvectors returned by covMat_to_ellParamsQ (sorted major -> minor,
+        matching its axes_lengths).
     dx, dy, dz : float
         Direction vector components.
 
@@ -615,31 +621,9 @@ def distance_to_ellipsoid_boundary(a, b, c, theta_deg, phi_deg, dx, dy, dz):
     else:
         return_extra = False
 
-    # --- build canonical rotation R that maps local x-axis -> desired major-axis direction ---
-    theta = np.deg2rad(theta_deg)
-    phi = np.deg2rad(phi_deg)
-
-    # Desired major-axis unit vector (world coords)
-    v = np.array([
-        np.cos(theta) * np.sin(phi),
-        np.sin(theta) * np.sin(phi),
-        np.cos(phi),
-    ], dtype=float)
-
-    # Pick a reference "up" vector not parallel to v
-    up = np.array([0.0, 0.0, 1.0], dtype=float)
-    if np.abs(np.dot(v, up)) > 0.999:
-        up = np.array([0.0, 1.0, 0.0], dtype=float)
-
-    # Orthonormal basis: e1=v, e2, e3
-    e1 = v
-    e2 = np.cross(up, e1)
-    e2 /= np.linalg.norm(e2)
-    e3 = np.cross(e1, e2)
-
     # Rotation matrix whose columns are the world-space images of local axes
-    # local x -> e1 (major axis), local y -> e2, local z -> e3
-    R = np.column_stack([e1, e2, e3])
+    # local x -> a axis, local y -> b axis, local z -> c axis
+    R = np.asarray(eigvecs, dtype=float)
 
     # Quadratic form Q = R * diag(1/a^2, 1/b^2, 1/c^2) * R^T
     Dinv2 = np.diag([1.0 / a**2, 1.0 / b**2, 1.0 / c**2])

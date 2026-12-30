@@ -52,7 +52,7 @@ base_dir = get_path("dropbox_root_mac_elps")
 # -----------------------------------------------------------
 # 1. Settings
 # -----------------------------------------------------------
-rnd_seed = 2             # RNG seed for reproducible NumPy-side randomness
+rnd_seed = 1             # RNG seed for reproducible NumPy-side randomness
 num_grid_pts = None        # references: None = Sobol-sampled; an integer = fixed grid with that many points per dimension
 fixed_ref = num_grid_pts is not None
 nSims = 21892              # total number of simulated trials;

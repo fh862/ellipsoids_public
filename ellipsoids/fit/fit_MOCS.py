@@ -365,14 +365,15 @@ vis_MOCS.plot_comparison_thres(est_x = [fit.stim_at_targetPC for fit in fit_PMF_
                                )
 
 #%% save data
-try:
-    str_ext = file_name.split('sub{subN}')[1].split('.pkl')[0]
-except:
-    str_ext = ''
+# A simulated participant's WPPM fit carries a '_sim<gt>' tag before '_sub<N>'
+# (DatasetConfig_6D.simulated_expt_fullcube). Keep it, so the MOCS fits of
+# different ground truths, which share a folder, don't overwrite each other.
+match_sim = re.search(r'_sim[^_]*(?=_sub)', file_name)
+str_sim = match_sim.group(0) if match_sim else ''
 str_end = re.search(r'(decayRate.*)\.pkl', file_name).group(1)
 str_stim = 'RGB cube' if dcfg.plane_2D is None else dcfg.plane_2D
 output_file = f'Fitted_weibull_psychometric_func_{str_stim}_{nTrials}totalTrials'+\
-    f'_{nRefs}refs_MOCS_sub{subN}{str_ext}_{str_end}.pkl'
+    f'_{nRefs}refs_MOCS{str_sim}_sub{subN}_{str_end}.pkl'
 full_path = os.path.join(fits_path, output_file)
 
 variable_names = ['subN','dcfg', 'color_thres_data', 'xref_unique','refStimulus',

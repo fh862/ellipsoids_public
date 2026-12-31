@@ -52,8 +52,8 @@ from dataclasses import replace
 from tqdm import trange
 from copy import deepcopy
 from core.model_predictions import rerun_model_pred_wExisting_model
-from dconfig.config_4Ddata import DatasetConfig_4D_MOCS
-#from dconfig.config_6Ddata import DatasetConfig_6D
+#from dconfig.config_4Ddata import DatasetConfig_4D_MOCS
+from dconfig.config_6Ddata import DatasetConfig_6D
 from analysis.color_thres import color_thresholds
 from analysis.MOCS_thresholds import fit_PMF_MOCS_trials, sim_MOCS_trials
 from plotting.visualize_MOCS import MOCSTrialsVisualization, PlotPMFSettings,\
@@ -72,8 +72,11 @@ subN = 1
 
 # choose one dataset
 #dcfg = DatasetConfig_6D.human_fullcube(base_dir, subN)
-dcfg = DatasetConfig_4D_MOCS.human_isoluminant(base_dir, subN)
-#dcfg = DatasetConfig_4D_MOCS.simulated_isoluminant(base_dir)
+#dcfg = DatasetConfig_4D_MOCS.human_isoluminant(base_dir, subN)
+dcfg = DatasetConfig_6D.simulated_expt_fullcube(base_dir,
+                                                   subN, 
+                                                   gt = 'GroupEuclidSpace'
+                                                   )
 
 #print out summary
 dcfg.print_summary()

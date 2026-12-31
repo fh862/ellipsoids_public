@@ -572,94 +572,7 @@ def slice_ellipsoid_byPlane(center, radii, eigenvectors, plane_v1, plane_v2,
     
     return sliced_ellipse, [M, eigvals, eigvecs, semi_axes, rot_angle]
 
-def distance_to_ellipsoid_boundary(a, b, c, theta_deg, phi_deg, dx, dy, dz):
-    """
-    Computes the distance from the center of a rotated ellipsoid to its boundary
-    along a direction (dx, dy, dz).
-
-    Ellipsoid model:
-      - Axis-aligned ellipsoid: (x/a)^2 + (y/b)^2 + (z/c)^2 = 1
-      - Rotated so the *major axis* (the 'a' axis) points in direction given by
-        spherical angles (theta_deg, phi_deg), where:
-          theta: azimuth in x-y plane from +x toward +y (degrees)
-          phi:   inclination from +z (degrees), 0..180
-
-    NOTE
-    ----
-    Using only (theta, phi) fixes the major-axis direction but does NOT fully fix
-    the ellipsoid orientation (rotation about the major axis is still free). This
-    implementation chooses a canonical rotation with "zero roll".
-
-    Known bug, kept on purpose: the "zero roll" puts b and c along the wrong axes
-    unless b = c, so r is wrong for most ellipsoids. This is the version that
-    placed the experiment's pregenerated trials (TrialPlacement_sobolRef_W), and
-    simulations use it to place trials the same way.
-    distance_to_ellipsoid_boundary_bugfixed takes the full rotation.
-
-    Parameters
-    ----------
-    a, b, c : float
-        Semi-axis lengths (a is treated as the axis aligned with (theta, phi) after rotation).
-    theta_deg, phi_deg : float
-        Orientation angles (degrees) of the 'a' axis in world coordinates.
-    dx, dy, dz : float
-        Direction vector components.
-
-    Returns
-    -------
-    r : float
-        Distance from center to boundary along the direction.
-    (optional) dx, dy, dz : float
-        Normalized direction components, only returned if input was not unit length.
-    """
-    # --- normalize direction if needed ---
-    vec_len = np.linalg.norm([dx, dy, dz])
-    if np.abs(vec_len - 1) > 1e-8:
-        print("The input vector [dx, dy, dz] is not a unit vector! Normalizing...")
-        dx, dy, dz = dx / vec_len, dy / vec_len, dz / vec_len
-        return_extra = True
-    else:
-        return_extra = False
-
-    # --- build canonical rotation R that maps local x-axis -> desired major-axis direction ---
-    theta = np.deg2rad(theta_deg)
-    phi = np.deg2rad(phi_deg)
-
-    # Desired major-axis unit vector (world coords)
-    v = np.array([
-        np.cos(theta) * np.sin(phi),
-        np.sin(theta) * np.sin(phi),
-        np.cos(phi),
-    ], dtype=float)
-
-    # Pick a reference "up" vector not parallel to v
-    up = np.array([0.0, 0.0, 1.0], dtype=float)
-    if np.abs(np.dot(v, up)) > 0.999:
-        up = np.array([0.0, 1.0, 0.0], dtype=float)
-
-    # Orthonormal basis: e1=v, e2, e3
-    e1 = v
-    e2 = np.cross(up, e1)
-    e2 /= np.linalg.norm(e2)
-    e3 = np.cross(e1, e2)
-
-    # Rotation matrix whose columns are the world-space images of local axes
-    # local x -> e1 (major axis), local y -> e2, local z -> e3
-    R = np.column_stack([e1, e2, e3])
-
-    # Quadratic form Q = R * diag(1/a^2, 1/b^2, 1/c^2) * R^T
-    Dinv2 = np.diag([1.0 / a**2, 1.0 / b**2, 1.0 / c**2])
-    Q = R @ Dinv2 @ R.T
-
-    d = np.array([dx, dy, dz], dtype=float)
-    denom = float(d.T @ Q @ d)
-
-    # Guard against numerical issues (should be > 0 for valid ellipsoid and nonzero d)
-    r = 1.0 / np.sqrt(denom)
-
-    return (r, dx, dy, dz) if return_extra else r
-
-def distance_to_ellipsoid_boundary_bugfixed(a, b, c, eigvecs, dx, dy, dz):
+def distance_to_ellipsoid_boundary(a, b, c, eigvecs, dx, dy, dz):
     """
     Computes the distance from the center of a rotated ellipsoid to its boundary
     along a direction (dx, dy, dz).
@@ -672,8 +585,7 @@ def distance_to_ellipsoid_boundary_bugfixed(a, b, c, eigvecs, dx, dy, dz):
 
     The full rotation is needed: the major-axis angles alone leave the rotation
     about the major axis free, which places b and c along the wrong axes unless
-    b = c (the bug in distance_to_ellipsoid_boundary, which trial placement still
-    uses to match the experiment).
+    b = c.
 
     Parameters
     ----------

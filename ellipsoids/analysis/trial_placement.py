@@ -799,11 +799,8 @@ class TrialPlacement_sobolRef_W(TrialPlacement_CIELab):
         Sigmas = self._compute_Sigmas(ref_v)
 
         # Distance to the ellipse (2D) or ellipsoid (3D) boundary along a direction.
-        # covMat_to_ellParamsQ returns the rotation angles these expect: theta in 2D,
-        # theta and phi in 3D. The 3D version has a known bug (it loses the rotation
-        # about the major axis), kept on purpose: it placed the experiment's
-        # pregenerated trials, and simulations place trials the same way
-        # (distance_to_ellipsoid_boundary_bugfixed is the fixed version).
+        # Orientation from covMat_to_ellParamsQ: the rotation angle theta in 2D; the
+        # eigenvector matrix in 3D (the major-axis angles leave the roll free).
         distance_to_boundary = distance_to_ellipse_boundary if nd == 2 \
             else distance_to_ellipsoid_boundary
 
@@ -811,14 +808,15 @@ class TrialPlacement_sobolRef_W(TrialPlacement_CIELab):
         vecLength_thres_approx = np.full((nd, nSims), np.nan)
 
         # 2-4) For each trial:
-        #   2) Σ -> axis lengths and rotation angle(s), with the axes enlarged by
+        #   2) Σ -> axis lengths and orientation, with the axes enlarged by
         #      `Sigmas_scaler` to approximate the threshold contour
         #   3) distance r from the reference to that boundary along the trial's direction
         #   4) step = r * direction
         for n in range(nSims):
-            _, _, axisl, *angles = covMat_to_ellParamsQ(Sigmas[n])
+            _, eigvecs, axisl, *angles = covMat_to_ellParamsQ(Sigmas[n])
+            orientation = angles if nd == 2 else [eigvecs]
             dir_n = self.sim["vecDir_unit"][vd, n]
-            r = distance_to_boundary(*(axisl * self.Sigmas_scaler), *angles, *dir_n)
+            r = distance_to_boundary(*(axisl * self.Sigmas_scaler), *orientation, *dir_n)
             vecLength_thres_approx[:, n] = r * dir_n
         
         # Store intermediates for debugging / inspection

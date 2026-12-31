@@ -9,7 +9,6 @@ Created on Mon Jul 29 11:15:34 2024
 import numpy as np
 import jax.numpy as jnp
 import matplotlib.pyplot as plt
-from matplotlib.patches import Polygon
 import matplotlib.ticker as mticker
 import matplotlib
 import os
@@ -20,7 +19,7 @@ import plotly.graph_objects as go
 from plotting.wishart_plotting import PlottingTools, PlotSettingsBase
 from core import viz, model_predictions 
 from analysis.ellipsoids_tools import EllipsoidSurfaceMesh
-from analysis.ellipses_tools import covMat_to_ellParamsQ
+from analysis.ellipses_tools import covMat_to_ellParamsQ, convert_2Dcov_to_points_on_ellipse
 from analysis.color_thres import color_thresholds
 
 #%%
@@ -169,7 +168,14 @@ class Plot3DPredHTMLSettings:
     geo_path_lw: float = 2.0
     geo_path_color: Union[np.ndarray, List[float]] = field(default_factory=lambda: np.array([0,0,0]))
     geo_hover_info: str = 'skip'
-    
+    # Covariance-ellipsoid HTML (write_covariance_ellipsoids_html only)
+    grid_line_color: str = "rgba(0, 0, 0, 0.45)"
+    grid_line_width: float = 2.0
+    # Per-axis (lower, upper) ranges, shape (3, 2). When set, they replace `lim`
+    # and one coordinate unit has the same displayed size on every axis.
+    axis_limits: Optional[np.ndarray] = None
+    figure_height: int = 1200
+
 @dataclass
 class PlotMahaSettings(PlotSettingsBase):
     fig_size: Optional[Tuple[float, float]] = None
@@ -757,11 +763,14 @@ class WishartPredictionsVisualization(PlottingTools):
                                     color = lineC, alpha = settings.modelpred_alpha,
                                     label = pred3D_label)
                             else:
-                                polygon = Polygon(self.model_pred.fitEll_unscaled[ii,jj,kk][idx].T,
-                                                  closed=True, fill=True, color = np.array(cm),
-                                                  alpha = settings.modelpred_polygon_alpha,
-                                                  label = pred3D_label)
-                                axes[0].add_patch(polygon)
+                                # the exact projection, filled: the 2x2 block of the ellipsoid's
+                                # covariance, centred on the reference
+                                proj_x, proj_y = convert_2Dcov_to_points_on_ellipse(
+                                    self.model_pred.Sigmas_thres_grid[ii,jj,kk][idx][:,idx],
+                                    *grid_est[ii,jj,kk, idx])
+                                axes[0].fill(proj_x, proj_y, color = np.array(cm), lw = 0,
+                                             alpha = settings.modelpred_polygon_alpha,
+                                             label = pred3D_label)
                         
                         #visualize the ground truth 3D projections on 2D 
                         if settings.visualize_gt:
@@ -1813,6 +1822,59 @@ if (plotDiv) {{
                 showlegend=showlegend,
                 hovertemplate=hovertemplate,
             )
+        return fig
+
+    def write_covariance_ellipsoids_html(self, out_html, centers, covariances,
+                                         center_rgb=None, grid_lines=None):
+        """Write one standalone HTML figure of covariance ellipsoids over grid lines.
+
+        Line style, axis ranges and figure height come from the settings
+        (``grid_line_*``, ``axis_limits``, ``figure_height``).
+
+        Used for: ellipsoids_private/euclideanize/visualize_warped_space_3D.py
+        (warped covariance ellipsoids over the warped cube-wall grid).
+
+        Parameters
+        ----------
+        centers : array, shape (N, 3)
+        covariances : array, shape (N, 3, 3)
+        center_rgb : array, shape (N, 3), optional
+            Display color of each ellipsoid.
+        grid_lines : sequence of arrays, each shape (M, 3), optional
+        """
+        fig = go.Figure()
+        for line in [] if grid_lines is None else grid_lines:
+            line = np.asarray(line, dtype=float)
+            if line.ndim != 2 or line.shape[1] != 3:
+                raise ValueError("Each grid line must have shape (M, 3)")
+            fig.add_trace(go.Scatter3d(
+                x=line[:, 0], y=line[:, 1], z=line[:, 2],
+                mode="lines",
+                line=dict(color=self.st.grid_line_color,
+                          width=self.st.grid_line_width),
+                hoverinfo="skip",
+                showlegend=False,
+            ))
+        self.plot_ellipsoids_mesh_cov(fig, centers, covariances,
+                                      center_rgb=center_rgb)
+        self.apply_3d_layout(fig)
+
+        if self.st.axis_limits is not None:
+            limits = np.asarray(self.st.axis_limits, dtype=float)
+            # Without this check a bad shape fails deep inside plotly's layout.
+            if (limits.shape != (3, 2) or not np.all(np.isfinite(limits))
+                    or np.any(limits[:, 0] >= limits[:, 1])):
+                raise ValueError(
+                    "axis_limits must be three finite, increasing (lower, upper) rows"
+                )
+            fig.update_layout(scene=dict(
+                aspectmode="data",
+                xaxis=dict(range=limits[0].tolist()),
+                yaxis=dict(range=limits[1].tolist()),
+                zaxis=dict(range=limits[2].tolist()),
+            ))
+        fig.update_layout(height=self.st.figure_height, autosize=True)
+        self.write_html(fig, str(out_html), include_plotlyjs=True)
         return fig
 
     def add_ellipsoids_along_path_slider(self, fig, centers, covs, center_rgb,
